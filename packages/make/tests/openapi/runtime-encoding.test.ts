@@ -95,6 +95,62 @@ const ENCODING_SPEC = {
                 },
             },
         },
+        "/q-json": {
+            get: {
+                operationId: "searchJson",
+                parameters: [
+                    {
+                        name: "filter",
+                        in: "query",
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    properties: {
+                                        name: { type: "string" },
+                                        minAge: { type: "integer" },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                ],
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/q-json-tuple": {
+            get: {
+                operationId: "searchJsonTuple",
+                parameters: [
+                    {
+                        name: "pair",
+                        in: "query",
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "array",
+                                    prefixItems: [{ type: "string" }, { type: "integer" }],
+                                    minItems: 2,
+                                    maxItems: 2,
+                                    items: false,
+                                },
+                            },
+                        },
+                    },
+                ],
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
         "/p-simple/{id}": {
             get: {
                 operationId: "getSimple",
@@ -356,6 +412,28 @@ describe("OpenAPI runtime encoding", () => {
             }));
             expect(calls).toHaveLength(1);
             expect(calls[0].url).toBe("[ENDPOINT]/q-pipe?tags=a%7Cb");
+        });
+
+        it("encodes application/json object query params as one JSON value", async () => {
+            const filter = { name: "Ada", minAge: 30 };
+            const calls = await executeOp((op) => ({
+                search: op.searchJson({ filter }),
+            }));
+            expect(calls).toHaveLength(1);
+            const url = new URL(calls[0].url.replace("[ENDPOINT]", "http://localhost"));
+            expect(url.searchParams.get("filter")).toBe(JSON.stringify(filter));
+            expect(url.searchParams.get("name")).toBeNull();
+            expect(url.searchParams.get("minAge")).toBeNull();
+        });
+
+        it("encodes application/json tuple query params as one JSON value", async () => {
+            const pair = ["Ada", 42] as [string, number];
+            const calls = await executeOp((op) => ({
+                search: op.searchJsonTuple({ pair }),
+            }));
+            expect(calls).toHaveLength(1);
+            const url = new URL(calls[0].url.replace("[ENDPOINT]", "http://localhost"));
+            expect(url.searchParams.get("pair")).toBe(JSON.stringify(pair));
         });
     });
 

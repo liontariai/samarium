@@ -210,6 +210,12 @@ function encodePathParam(
     return serializeSimple(value, false);
 }
 
+/** OAS `content` whose media type is JSON (including `+json`). `style` and `explode` do not apply. */
+function isJsonContentType(contentType: string | undefined): boolean {
+    if (!contentType) return false;
+    return contentType.includes("application/json") || contentType.includes("+json");
+}
+
 function appendQueryParam(
     qs: URLSearchParams,
     name: string,
@@ -323,7 +329,7 @@ function encodeRequestBody(
 ): { payload: RequestBodyInit | undefined; contentTypeHeader?: string } {
     if (body === undefined || body === null) return { payload: undefined };
     const ct = contentType ?? "application/json";
-    if (ct.includes("application/json") || ct.includes("+json")) {
+    if (isJsonContentType(ct)) {
         return { payload: JSON.stringify(body), contentTypeHeader: "application/json" };
     }
     if (ct.includes("application/x-www-form-urlencoded")) {
@@ -615,6 +621,11 @@ export class RootOperation {
         const qs = new URLSearchParams();
         for (const [key, value] of Object.entries(request.params.query ?? {})) {
             const meta = request.paramMeta?.[key];
+            // `content` wins over style/explode: one key, JSON text value.
+            if (isJsonContentType(meta?.contentType)) {
+                if (!isNil(value)) qs.set(key, JSON.stringify(value));
+                continue;
+            }
             appendQueryParam(qs, key, value, meta?.style ?? "form", meta?.explode ?? true);
         }
         const finalQuery = qs.toString();
