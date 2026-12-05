@@ -1,6 +1,6 @@
 {
     "name": "@samarium.sdk/make",
-    "version": "0.31.0",
+    "version": "0.31.1",
     "exports": {
         ".": {
             "bun": "./src/index.ts",
