@@ -31,5 +31,10 @@
         "package.json",
         "bundle.ts",
         "scripts/**/*"
+    ],
+    "exclude": [
+        // Imports @samarium.sdk/oas-gen, which imports this package's dist declarations.
+        // Including it makes tsc treat dist/types as inputs and refuse to emit (TS5055).
+        "scripts/generate-security-fixtures.ts"
     ]
 }
