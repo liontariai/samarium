@@ -296,7 +296,9 @@ export const gatherMeta = (schema: OpenAPI3, options: CodegenOptions, collector:
     };
 
     for (const [key, value] of Object.entries(schema?.components?.schemas ?? {})) {
-        meta.types.push(gatherMetaForType(schema, key, value, "schemas", { isNonNull: false }, collector));
+        meta.types.push(
+            gatherMetaForType(schema, key, value, "schemas", { isNonNull: false, componentSchema: true }, collector),
+        );
     }
 
     for (const [key, value] of Object.entries(schema?.paths ?? {})) {
@@ -425,6 +427,26 @@ const makeIdentifyingTypeName = (meta: TypeMeta, override?: { isInput?: boolean;
     return identifyingTypeName.replaceAll("-", "_").replaceAll(".", "_");
 };
 
+/** Inline OpenAPI schemas are not unique by parameter/property name. */
+const typeNameTaken = (collector: Collector, typeName: string): boolean => {
+    const pure = typeName.replace(/!$/, "");
+    return (
+        collector.hasType(typeName) ||
+        collector.hasType(pure) ||
+        collector.hasType(`${pure}!`) ||
+        !!collector.getSchemaInProgress(pure) ||
+        !!collector.getSchemaInProgress(typeName)
+    );
+};
+
+const uniquifyGatherName = (name: string, collector: Collector): string => {
+    if (!name || !typeNameTaken(collector, name)) return name;
+    const base = name.replace(/!$/, "");
+    let i = 2;
+    while (typeNameTaken(collector, `${base}_${i}`)) i++;
+    return `${base}_${i}`;
+};
+
 const turnObjectIntoInput = (meta: TypeMeta, collector: Collector): TypeMeta => {
     if (meta.isInput || meta.isScalar) {
         return meta;
@@ -472,6 +494,8 @@ export const gatherMetaForType = (
     options: {
         isNonNull: boolean;
         operationResponseType?: boolean;
+        /** Shared `components.schemas` names must be reused, including for cycles. */
+        componentSchema?: boolean;
     },
     collector: Collector,
 ): TypeMeta => {
@@ -502,7 +526,11 @@ export const gatherMetaForType = (
                     refname,
                     ref,
                     componentType,
-                    { isNonNull: false, operationResponseType: options.operationResponseType },
+                    {
+                        isNonNull: false,
+                        operationResponseType: options.operationResponseType,
+                        componentSchema: true,
+                    },
                     collector,
                 );
             }
@@ -584,6 +612,18 @@ export const gatherMetaForType = (
     }
 
     const type = normalized as OpenAPISchemaNode;
+
+    // Component schemas keep their stable names. Inline schemas (query objects,
+    // nested properties, …) uniquify on collision so two `filter` params with
+    // different shapes do not share one generated type.
+    if (
+        name &&
+        !options.componentSchema &&
+        !collector.getSchemaInProgress(name) &&
+        typeNameTaken(collector, name)
+    ) {
+        name = uniquifyGatherName(name, collector);
+    }
 
     const isObjectType =
         type.type === "object" ||
