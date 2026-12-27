@@ -13,6 +13,8 @@ const CRITICAL_CODES = new Set([
     // cannot find name / module / namespace
     2304, 2305, 2306, 2307, 2552, 2580, 2581, 2582, 2583, 2584, 2503, 2688, 2693, 2694,
     2708, 2709,
+    // duplicate identifier (e.g. repeated OpenAPI enum members)
+    2300,
 ]);
 
 export function collectCriticalTypeErrors(generatedFileAbs: string): string[] {

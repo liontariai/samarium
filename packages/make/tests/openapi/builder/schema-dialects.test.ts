@@ -398,6 +398,29 @@ describe("OpenAPI schema dialects (OAS 3.0 / 3.1)", () => {
         expect(code).toMatch(/title\?:\s*string;/);
     });
 
+    it("duplicate OpenAPI enum values emit a single TypeScript enum member", async () => {
+        const code = await generateSdk(
+            usersSpec({
+                parameters: [
+                    {
+                        name: "sortProperty",
+                        in: "query",
+                        schema: {
+                            type: "string",
+                            enum: ["createdTime", "email", "phone", "email"],
+                        },
+                    },
+                ],
+            }),
+        );
+
+        const enumBlock = code.match(/export enum \w+Enum \{[\s\S]*?\};/);
+        expect(enumBlock).toBeTruthy();
+        expect(enumBlock![0].match(/email = "email"/g)).toHaveLength(1);
+        expect(code).toMatch(/=\s*"createdTime" \| "email" \| "phone";/);
+        expect(code).not.toMatch(/"phone" \| "email"/);
+    });
+
     it("dotted/dashed component name → valid TS identifiers (Unused_Model_v2)", async () => {
         const code = await generateSdk(
             usersSpec({

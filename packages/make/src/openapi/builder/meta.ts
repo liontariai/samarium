@@ -676,8 +676,14 @@ export const gatherMetaForType = (
     // Handle enum types
     if (meta.isEnum) {
         const t = type as SchemaObject;
-        // Gather meta for each enum value
+        // OpenAPI enums are lists and may repeat a value (ThingsBoard sortProperty
+        // lists "email" twice). TypeScript enums reject duplicate members, so keep
+        // the first occurrence of each typed literal.
+        const seenEnumValues = new Set<string>();
         for (const enumValue of [...(t.enum ?? [])]) {
+            const literal = enumValueToTsLiteral(enumValue);
+            if (seenEnumValues.has(literal)) continue;
+            seenEnumValues.add(literal);
             meta.enumValues.push({
                 name: String(enumValue as any),
                 description: type.description,
