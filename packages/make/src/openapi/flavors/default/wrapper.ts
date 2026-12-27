@@ -171,7 +171,7 @@ type OpenAPIRequest = {
     servers?: ServerRuntime[];
 };
 
-const isNil = (v: unknown) => v === undefined || v === null;
+const isNil = (v: unknown): v is null | undefined => v === undefined || v === null;
 const asEntries = (v: object) => Object.entries(v as Record<string, unknown>);
 
 /** OAS simple / form non-deepObject object + array flattening. */
@@ -624,6 +624,12 @@ export class RootOperation {
             // `content` wins over style/explode: one key, JSON text value.
             if (isJsonContentType(meta?.contentType)) {
                 if (!isNil(value)) qs.set(key, JSON.stringify(value));
+                continue;
+            }
+            if (value instanceof Date) {
+                const iso = value.toISOString();
+                const dateOnly = meta?.type === "Date" || meta?.type === "Date!";
+                qs.set(key, dateOnly ? iso.slice(0, 10) : iso);
                 continue;
             }
             appendQueryParam(qs, key, value, meta?.style ?? "form", meta?.explode ?? true);
