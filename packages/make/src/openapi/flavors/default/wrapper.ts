@@ -1032,7 +1032,8 @@ export class OperationSelectionCollector {
                 renderOnlyTheseSelections.length === 0 ||
                 renderOnlyTheseSelections.find((r) => r[SLW_UID] === v[SLW_UID]),
         )) {
-            const subPath = [...path, key];
+            // Root results use the caller's key. Nested REST fields retain their wire names.
+            const subPath = [...path, path.length ? value[SLW_FIELD_NAME] ?? key : key];
             const { variableDefinitions: fieldVarDefs, variables: fieldVars } = value[SLW_RENDER_WITH_ARGS]();
 
             Object.assign(variables, fieldVars);
@@ -1663,12 +1664,12 @@ export class SelectionWrapper<
                             ) {
                                 if (target[SLW_NEEDS_CLONE]) {
                                     slw = slw[SLW_CLONE]({
-                                        SLW_OP_PATH: target[SLW_OP_PATH] + "." + String(prop),
+                                        SLW_OP_PATH: target[SLW_OP_PATH] + "." + (slw[SLW_FIELD_NAME] ?? String(prop)),
                                         OP_RESULT_DATA: target[SLW_OP_RESULT_DATA_OVERRIDE],
                                         SLW_NEEDS_CLONE: true,
                                     });
                                 } else {
-                                    slw[SLW_OP_PATH] = target[SLW_OP_PATH] + "." + String(prop);
+                                    slw[SLW_OP_PATH] = target[SLW_OP_PATH] + "." + (slw[SLW_FIELD_NAME] ?? String(prop));
                                     slw[SLW_OP_RESULT_DATA_OVERRIDE] = target[SLW_OP_RESULT_DATA_OVERRIDE];
                                 }
                             }

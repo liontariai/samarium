@@ -1943,6 +1943,8 @@ ${unresolvedAliases}
                 const selection: F = _makeRootOperationInput.bind(rootRef)() as any;
                 const r = s(selection);
                 const _result = new SelectionWrapper(undefined, undefined, undefined, r, root, undefined) as unknown as T;
+                // Resolve top-level scalars through the same collector as nested fields.
+                (_result as any)[ROOT_OP_COLLECTOR] = rootRef;
                 Object.keys(r).forEach((key) => (_result as T)[key as keyof T]);
                 
                 // remove the $lazy property from the result
