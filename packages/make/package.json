@@ -1,9 +1,11 @@
 {
     "name": "@samarium.sdk/make",
-    "version": "0.32.0",
+    "version": "0.32.1",
+    "main": "./dist/cjs/index.js",
+    "module": "./dist/esm/index.js",
+    "types": "./dist/types/src/index.d.ts",
     "exports": {
         ".": {
-            "bun": "./src/index.ts",
             "import": "./dist/esm/index.js",
             "require": "./dist/cjs/index.js",
             "types": "./dist/types/src/index.d.ts"
@@ -33,7 +35,7 @@
         "access": "public",
         "main": "dist/cjs/index.js",
         "module": "dist/esm/index.js",
-        "types": "src/index.ts",
+        "types": "./dist/types/src/index.d.ts",
         "exports": {
             ".": {
                 "import": "./dist/esm/index.js",
