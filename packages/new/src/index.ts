@@ -127,7 +127,7 @@ program
     )
     .option(
         "-h, --header [header]",
-        "Send a header when fetching the schema. For OpenAPI only, a single header also sets the SDK auth header name.",
+        "Send a header only during schema introspection, e.g. 'X-Api-Key=1234'.",
         collect,
         [],
     )
@@ -137,7 +137,7 @@ program
     )
     .option(
         "--auth-header-name [authHeaderName]",
-        "GraphQL only. Set the generated SDK header for string auth (default Authorization). OpenAPI ignores this option.",
+        "Set the generated SDK header for string auth. Defaults to Authorization for GraphQL or the security scheme for OpenAPI.",
     )
     .action(
         async (
@@ -241,7 +241,7 @@ program
     .alias("generate-oas")
     .option(
         "-h, --header [header]",
-        "Send a header when fetching the schema. A single header also sets the SDK auth header name. Otherwise the SDK uses Authorization.",
+        "Send a header only during schema introspection, e.g. 'X-Api-Key=1234'.",
         collect,
         [],
     )
@@ -251,7 +251,7 @@ program
     )
     .option(
         "--auth-header-name [authHeaderName]",
-        "Ignored by the OpenAPI generator.",
+        "Override the generated SDK header for string auth. By default the SDK follows the OpenAPI security scheme.",
     )
     .description("Generate code from an OpenAPI schema")
     .action(

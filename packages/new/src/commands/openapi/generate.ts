@@ -73,13 +73,8 @@ export const generate = async (
     const code = await generator.generate({
         schema,
         options: {},
-        authConfig: remote.headers
-            ? {
-                  headerName:
-                      remote.headers.length === 1
-                          ? remote.headers[0].split("=")[0]
-                          : "Authorization",
-              }
+        authConfig: options.authHeaderName
+            ? { headerName: options.authHeaderName }
             : undefined,
     });
 
