@@ -378,6 +378,9 @@ describe("OpenAPI runtime encoding", () => {
         expect(generatedSource).toContain('style: "deepObject"');
         expect(generatedSource).toContain('contentType: "application/x-www-form-urlencoded"');
         expect(generatedSource).toContain("requestContentType:");
+        // Two query params are both named `filter` but have different object shapes.
+        expect(generatedSource).toMatch(/q\?:\s*string;/);
+        expect(generatedSource).toMatch(/minAge\?:\s*number;/);
     });
 
     describe("query serialization", () => {
