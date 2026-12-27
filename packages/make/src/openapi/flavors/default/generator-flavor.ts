@@ -1376,6 +1376,8 @@ ${unresolvedAliases}
         const makeSelectionFunctionInputReturnTypeParts = new Map<string, string>();
         const fnsWithoutScalarOps: string[] = [];
         const fnsScalarOps: string[] = [];
+        const shortcutTypes: string[] = [];
+        const shortcuts: string[] = [];
 
         const conformToTypeKey = (str: string) => {
             if (str.includes("-") || str.includes("+") || !isNaN(+str.at(0)!)) {
@@ -1552,17 +1554,35 @@ ${unresolvedAliases}
             const argMeta = collectArgMeta();
             const argTypes = collectArgTypes();
 
+            const scalarName = operation.type.name.replaceAll("[", "").replaceAll("]", "").replaceAll("!", "");
+            // Keep the callable client safe for Promise assimilation and Function methods.
+            if (operation.name !== "then" && operation.name !== "init" && !(operation.name in function () {})) {
+                const key = JSON.stringify(operation.name);
+                const scalar = operation.type.isScalar || operation.type.isEnum;
+                const args = argTypes?.argsTypeName;
+                const depth = operation.type.isList ?? 0;
+                const name = super.originalTypeNameToTypescriptTypeNameWithoutModifiers(operation.type.name);
+                const result = scalar
+                    ? `Shortcut<ToTArrayWithDepth<SLW_TPN_ToType<${JSON.stringify(scalarName)}>, ${depth}>, ${args ?? "undefined"}>`
+                    : `ShortcutSelection<ReturnType<typeof make${super.originalTypeNameToTypescriptFriendlyName(operation.type.name)}SelectionInput>, ${JSON.stringify(name)}, ${depth}, ${args ?? "undefined"}, ${operation.isEventStream ? 1 : 0}>`;
+                shortcutTypes.push(`readonly ${key}: ${args ? `(args: ${args}) => ` : ""}${result};`);
+                shortcuts.push(`Object.defineProperty(__client__, ${key}, {
+                    get: () => ${args ? "(args: any) => " : ""}${scalar ? "" : "(select?: any) => "}
+                        __shortcut__(${key}, ${args ? "args" : "undefined"}, ${scalar ? "undefined" : "select"}, ${scalar}),
+                });`);
+            }
+
             const returnTypeSelectionFunctionNameOrScalarOrEnum =
                 operation.type.isScalar || operation.type.isEnum
                     ? `makeSLFNScalarOp(
                         makeScalarOperationSelection(
                             "${operation.name}",
-                            "${operation.type.name.replaceAll("[", "").replaceAll("]", "").replaceAll("!", "")}",
+                            "${scalarName}",
                             ${operation.type.isList ?? 0},
                             ${argMeta ? `args, ${argMeta.argsTypeName}Meta` : ""}
                         ),
                         "${operation.name}",
-                        "${operation.type.name.replaceAll("[", "").replaceAll("]", "").replaceAll("!", "")}",
+                        "${scalarName}",
                         ${operation.type.isList ?? 0},
                         ${argTypes ? `args` : "undefined"}
                     )`
@@ -1649,6 +1669,8 @@ ${unresolvedAliases}
         return {
             fnsWithoutScalarOps,
             fnsScalarOps,
+            shortcuts,
+            shortcutTypes,
             makeSelectionFunctionInputReturnTypeParts,
         };
     }
@@ -1798,7 +1820,7 @@ ${unresolvedAliases}
         },
         documentServers?: ServerMeta[],
     ): string {
-        const { fnsWithoutScalarOps, fnsScalarOps, makeSelectionFunctionInputReturnTypeParts } =
+        const { shortcuts, shortcutTypes, fnsWithoutScalarOps, fnsScalarOps, makeSelectionFunctionInputReturnTypeParts } =
             this.makeOperationFunctions(operations, collector, options, documentServers);
 
         const schemes = securityMeta?.schemes ?? {};
@@ -2111,8 +2133,44 @@ ${unresolvedAliases}
                 value: __init__,
             });
 
+            type ShortcutOverrides<A> = A extends readonly unknown[] ? A : Partial<A>;
+            type Shortcut<R, A> = PromiseLike<R> & {
+                $lazy: (overrides?: ShortcutOverrides<A>) => Promise<R>;
+                ${enableAuth ? "auth(source: AuthSource): Shortcut<R, A>;" : ""}
+            };
+            type ShortcutSelection<F, N, D extends number, A, Stream> =
+                (keyof F extends "$on" ? unknown : () => Shortcut<
+                    ConvertToAsyncIter<ToTArrayWithDepth<F extends { $all: (...args: any[]) => infer R } ? R : never, D>, Stream>, A
+                >) & (<T>(select: (fields: F) => T) =>
+                    Shortcut<ConvertToAsyncIter<SLFNSelectionResult<T, N, D>, Stream>, A>);
+
+            function __shortcut__(key: keyof ReturnType<typeof _makeRootOperationInput>, args: any, select: unknown, scalar: boolean) {
+                ${enableAuth ? "let auth: AuthSource | undefined;" : ""}
+                async function execute(overrides?: unknown) {
+                    // A standalone request body can be a primitive or an array.
+                    const input = overrides === undefined ? args
+                        : args && typeof args === "object" && !Array.isArray(args)
+                            ? { ...args, ...(overrides as object) }
+                            : overrides;
+                    const request = __client__((root) => {
+                        const field = root[key] as any;
+                        const operation = args === undefined ? field : field(input);
+                        return { value: scalar ? operation : operation(select) };
+                    });
+                    ${enableAuth ? "if (auth !== undefined) request.auth(auth);" : ""}
+                    return (await request).value;
+                }
+                const shortcut = {
+                    then: (resolve: any, reject: any) => execute().then(resolve, reject),
+                    $lazy: execute,
+                    ${enableAuth ? "auth(source: AuthSource) { auth = source; return shortcut; }," : ""}
+                };
+                return shortcut;
+            }
+            ${shortcuts.join("\n")}
             export default __client__ as typeof __client__ & {
                 init: typeof __init__;
+                ${shortcutTypes.join("\n")}
             };
         `;
 
