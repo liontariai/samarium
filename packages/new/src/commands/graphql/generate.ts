@@ -73,14 +73,7 @@ export const generate = async (
     const code = await generator.generate({
         schema,
         options: {},
-        authConfig: remote.headers
-            ? {
-                  headerName:
-                      remote.headers.length === 1
-                          ? remote.headers[0].split("=")[0]
-                          : "Authorization",
-              }
-            : undefined,
+        authConfig: { headerName: options.authHeaderName ?? "Authorization" },
     });
 
     // ensure the output file ends with .ts
@@ -92,11 +85,6 @@ export const generate = async (
 
     fs.writeFileSync(
         output,
-        code
-            .replaceAll(
-                "[AUTH_HEADER_NAME]",
-                options.authHeaderName ?? "Authorization",
-            )
-            .replaceAll("[ENDPOINT]", options.endpoint ?? remote.url),
+        code.replaceAll("[ENDPOINT]", options.endpoint ?? remote.url),
     );
 };

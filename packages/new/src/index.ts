@@ -127,7 +127,7 @@ program
     )
     .option(
         "-h, --header [header]",
-        "Header to send with the request, e.g. 'Authorization=Bearer 1234'",
+        "Send a header when fetching the schema. For OpenAPI only, a single header also sets the SDK auth header name.",
         collect,
         [],
     )
@@ -137,7 +137,7 @@ program
     )
     .option(
         "--auth-header-name [authHeaderName]",
-        "Name of the header to use for authorization. Defaults to first header name, if headers are provided.",
+        "GraphQL only. Set the generated SDK header for string auth (default Authorization). OpenAPI ignores this option.",
     )
     .action(
         async (
@@ -197,7 +197,7 @@ program
     .command("generate-gql <url> <output>")
     .option(
         "-h, --header [header]",
-        "Header to send with the request, e.g. 'Authorization=Bearer 1234'",
+        "Send a header only during schema introspection, e.g. 'X-Api-Key=1234'.",
         collect,
         [],
     )
@@ -207,7 +207,7 @@ program
     )
     .option(
         "--auth-header-name [authHeaderName]",
-        "Name of the header to use for authorization. Defaults to first header name, if headers are provided.",
+        "Set the generated SDK header for string auth (default Authorization). Only this option changes the header name.",
     )
     .description("Generate code from a GraphQL schema")
     .action(
@@ -241,7 +241,7 @@ program
     .alias("generate-oas")
     .option(
         "-h, --header [header]",
-        "Header to send with the request, e.g. 'Authorization=Bearer 1234'",
+        "Send a header when fetching the schema. A single header also sets the SDK auth header name. Otherwise the SDK uses Authorization.",
         collect,
         [],
     )
@@ -251,9 +251,9 @@ program
     )
     .option(
         "--auth-header-name [authHeaderName]",
-        "Name of the header to use for authorization. Defaults to first header name, if headers are provided.",
+        "Ignored by the OpenAPI generator.",
     )
-    .description("Generate code from a GraphQL schema")
+    .description("Generate code from an OpenAPI schema")
     .action(
         async (
             url: string,
