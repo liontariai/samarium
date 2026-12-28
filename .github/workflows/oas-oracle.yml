@@ -23,6 +23,9 @@ jobs:
                   bun-version: latest
             - name: Install
               run: bun install --frozen-lockfile
+            - name: Bundle make
+              working-directory: packages/make
+              run: bun run bundle
             - name: Generate OpenAPI test SDKs
               working-directory: packages/make
               run: bun run generate:test-sdks --flavor=openapi
