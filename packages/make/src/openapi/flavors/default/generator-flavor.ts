@@ -19,6 +19,8 @@ const TS_TYPE_INTRINSICS = new Set([
     "string",
     "number",
     "boolean",
+    "true",
+    "false",
     "any",
     "unknown",
     "never",

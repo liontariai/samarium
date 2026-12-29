@@ -80,6 +80,23 @@ type Query {
         expect(code).not.toMatch(/interface ScalarTypeMapWithCustom\s*\{[^}]*JToken:\s*any/);
     });
 
+    it("preserves boolean literals without exporting them as type aliases", async () => {
+        const generator = new Generator(GeneratorSelectionTypeFlavorDefault);
+        const code = await generator.generate({
+            schema: buildSchema(`
+                """@typedef {true | false | JToken}"""
+                scalar FlagOrToken
+                type Query { flag: FlagOrToken }
+            `),
+            options: {},
+            runtime: "external",
+            externalRuntime: { wrapperModule: "@/graphql/flavors/default/wrapper" },
+        });
+        expect(code).toContain('"FlagOrToken": true | false | JToken');
+        expect(code).toContain('export type JToken = CustomScalarOrAny<"JToken">');
+        expect(code).not.toMatch(/export type (true|false)\b/);
+    });
+
     it("still embeds runtime classes when runtime is embedded (default)", async () => {
         const generator = new Generator(GeneratorSelectionTypeFlavorDefault);
         const code = await generator.generate({

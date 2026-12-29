@@ -305,6 +305,23 @@ describe("OpenAPI schema dialects (OAS 3.0 / 3.1)", () => {
         expect(code).not.toMatch(/kind\?:\s*any\b/);
     });
 
+    it("preserves boolean literals without exporting them as type aliases", async () => {
+        const code = await generateSdk(
+            usersSpec({
+                response: { $ref: "#/components/schemas/FlagOrToken" },
+                schemas: {
+                    FlagOrToken: {
+                        type: "string",
+                        description: "@typedef {true | false | JToken} FlagOrToken",
+                    },
+                },
+            }),
+        );
+        expect(code).toContain('"FlagOrToken": true | false | JToken');
+        expect(code).toContain('export type JToken = CustomScalarOrAny<"JToken">');
+        expect(code).not.toMatch(/export type (true|false)\b/);
+    });
+
     it("12. { const: \"x\" } → \"x\"", async () => {
         const code = await generateSdk(
             usersSpec({
