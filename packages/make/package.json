@@ -1,78 +1,78 @@
 {
-    "name": "@samarium.sdk/make",
-    "version": "0.32.1",
-    "main": "./dist/cjs/index.js",
-    "module": "./dist/esm/index.js",
+  "name": "@samarium.sdk/make",
+  "version": "0.32.2",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/src/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js",
+      "types": "./dist/types/src/index.d.ts"
+    }
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liontariai/samarium",
+    "directory": "packages/make"
+  },
+  "keywords": [
+    "graphql",
+    "typescript",
+    "compiler",
+    "api",
+    "sdk",
+    "openapi",
+    "oas3",
+    "oas3.1",
+    "swagger",
+    "graphql-sdk",
+    "graphql-codegen"
+  ],
+  "homepage": "https://liontari.ai",
+  "publishConfig": {
+    "access": "public",
+    "main": "dist/cjs/index.js",
+    "module": "dist/esm/index.js",
     "types": "./dist/types/src/index.d.ts",
     "exports": {
-        ".": {
-            "import": "./dist/esm/index.js",
-            "require": "./dist/cjs/index.js",
-            "types": "./dist/types/src/index.d.ts"
-        }
-    },
-    "type": "module",
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/liontariai/samarium",
-        "directory": "packages/make"
-    },
-    "keywords": [
-        "graphql",
-        "typescript",
-        "compiler",
-        "api",
-        "sdk",
-        "openapi",
-        "oas3",
-        "oas3.1",
-        "swagger",
-        "graphql-sdk",
-        "graphql-codegen"
-    ],
-    "homepage": "https://liontari.ai",
-    "publishConfig": {
-        "access": "public",
-        "main": "dist/cjs/index.js",
-        "module": "dist/esm/index.js",
-        "types": "./dist/types/src/index.d.ts",
-        "exports": {
-            ".": {
-                "import": "./dist/esm/index.js",
-                "require": "./dist/cjs/index.js",
-                "types": "./dist/types/src/index.d.ts"
-            },
-            "package.json": "./package.json"
-        }
-    },
-    "files": [
-        "dist/**/*",
-        "!dist/types/tests/**",
-        "README.md",
-        "package.json"
-    ],
-    "scripts": {
-        "prettier": "prettier --write .",
-        "bundle": "bun bundle.ts && tsc && rm -rf dist/types/tests",
-        "prepublishOnly": "bun run bundle",
-        "test": "bun run generate:test-sdks && bun test",
-        "generate:test-sdks": "bun scripts/generate-test-sdks.ts",
-        "generate:test-sdks:check": "bun scripts/generate-test-sdks.ts --check"
-    },
-    "prettier": {
-        "tabWidth": 4,
-        "printWidth": 120
-    },
-    "devDependencies": {
-        "bun-types": "^1.2.19",
-        "@samarium.sdk/oas-gen": "workspace:*"
-    },
-    "peerDependencies": {
-        "graphql": "^16.9.0",
-        "typescript": "^5.0.0"
-    },
-    "dependencies": {
-        "graphql-request": "^7.1.0",
-        "openapi-typescript": "^7.4.1"
+      ".": {
+        "import": "./dist/esm/index.js",
+        "require": "./dist/cjs/index.js",
+        "types": "./dist/types/src/index.d.ts"
+      },
+      "package.json": "./package.json"
     }
+  },
+  "files": [
+    "dist/**/*",
+    "!dist/types/tests/**",
+    "README.md",
+    "package.json"
+  ],
+  "scripts": {
+    "prettier": "prettier --write .",
+    "bundle": "bun bundle.ts && tsc && rm -rf dist/types/tests",
+    "prepublishOnly": "bun run bundle",
+    "test": "bun run generate:test-sdks && bun test",
+    "generate:test-sdks": "bun scripts/generate-test-sdks.ts",
+    "generate:test-sdks:check": "bun scripts/generate-test-sdks.ts --check"
+  },
+  "prettier": {
+    "tabWidth": 4,
+    "printWidth": 120
+  },
+  "devDependencies": {
+    "bun-types": "^1.2.19",
+    "@samarium.sdk/oas-gen": "workspace:*"
+  },
+  "peerDependencies": {
+    "graphql": "^16.9.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "graphql-request": "^7.1.0",
+    "openapi-typescript": "^7.4.1"
+  }
 }

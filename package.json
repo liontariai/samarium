@@ -1,49 +1,49 @@
 {
-    "name": "@liontari.ai/samarium",
-    "version": "0.32.1",
-    "main": "bin/samarium",
-    "type": "module",
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/liontariai/samarium",
-        "directory": "."
-    },
-    "keywords": [
-        "graphql",
-        "typescript",
-        "compiler",
-        "api",
-        "sdk",
-        "openapi",
-        "oas3",
-        "oas3.1",
-        "swagger",
-        "graphql-sdk",
-        "graphql-codegen"
-    ],
-    "homepage": "https://github.com/liontariai/samarium",
-    "bin": {
-        "samarium": "bin/samarium"
-    },
-    "scripts": {
-        "bundle:all": "cd packages/make && bun bundle.ts && cd ../new && bun bundle.ts && cd ../..",
-        "publish:all": "cd packages/make && bun publish && cd ../new && bun publish && cd ../..",
-        "bump": "bun run scripts/bump.ts"
-    },
-    "devDependencies": {
-        "@types/semver": "^7.8.0",
-        "commander": "^12.1.0",
-        "inquirer": "^14.2.5"
-    },
-    "publishConfig": {
-        "access": "public"
-    },
-    "prettier": {
-        "tabWidth": 4
-    },
-    "workspaces": [
-        "examples/frontend/react/remix-todo-app",
-        "packages/**/*",
-        "tools/**/*"
-    ]
+  "name": "@liontari.ai/samarium",
+  "version": "0.32.2",
+  "main": "bin/samarium",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/liontariai/samarium",
+    "directory": "."
+  },
+  "keywords": [
+    "graphql",
+    "typescript",
+    "compiler",
+    "api",
+    "sdk",
+    "openapi",
+    "oas3",
+    "oas3.1",
+    "swagger",
+    "graphql-sdk",
+    "graphql-codegen"
+  ],
+  "homepage": "https://github.com/liontariai/samarium",
+  "bin": {
+    "samarium": "bin/samarium"
+  },
+  "scripts": {
+    "bundle:all": "cd packages/make && bun bundle.ts && cd ../new && bun bundle.ts && cd ../..",
+    "publish:all": "cd packages/make && bun publish && cd ../new && bun publish && cd ../..",
+    "bump": "bun run scripts/bump.ts"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0",
+    "commander": "^12.1.0",
+    "inquirer": "^14.2.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "prettier": {
+    "tabWidth": 4
+  },
+  "workspaces": [
+    "examples/frontend/react/remix-todo-app",
+    "packages/**/*",
+    "tools/**/*"
+  ]
 }
