@@ -146,6 +146,12 @@ export const openapiTestFixtures: OpenapiFixture[] = [
     },
     {
         flavor: "openapi",
+        id: "media",
+        schemaPath: "schemas/media.json",
+        outPath: "examples/media.generated.ts",
+    },
+    {
+        flavor: "openapi",
         id: "testapi",
         schemaPath: "schemas/testapi.json",
         outPath: "examples/testapi.generated.ts",
