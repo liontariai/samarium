@@ -385,6 +385,29 @@ const SAMARIUM_SCALAR_TO_TS: Record<string, string> = {
     Time: "Date",
     JSON: "Record<string, any>",
     Binary: "ArrayBuffer",
+    Void: "void",
+};
+
+const createBuiltInScalarType = (name: string, collector: Collector): TypeMeta => {
+    if (collector.hasType(name)) return collector.getType(name);
+    const meta: TypeMeta = {
+        name,
+        description: undefined,
+        isScalar: true,
+        isEnum: false,
+        isObject: false,
+        isUnion: false,
+        isList: 0,
+        isNonNull: false,
+        fields: [],
+        possibleTypes: [],
+        inputFields: [],
+        isInput: false,
+        enumValues: [],
+    };
+    meta.ofType = meta;
+    collector.addType(meta);
+    return meta;
 };
 
 const pickRequestContentEntry = (
@@ -1405,16 +1428,19 @@ export const gatherMetaForPathOperation = (
         responseContentType,
         security: gatherSecurityRequirements(operation.security),
         servers: operationServers,
-        type: gatherMetaForType(
-            schema,
-            operationName,
-            responseMedia
-                ? (responseMedia as MediaTypeObject | ReferenceObject)
-                : (successResponse as ResponseObject),
-            "responses",
-            { isNonNull: false, operationResponseType: true },
-            collector,
-        ),
+        type: responseMedia
+            ? gatherMetaForType(
+                  schema,
+                  operationName,
+                  inferMediaSchemaFallback(
+                      responseMedia as MediaTypeObject | ReferenceObject,
+                      responseContentType,
+                  ),
+                  "responses",
+                  { isNonNull: false, operationResponseType: true },
+                  collector,
+              )
+            : createBuiltInScalarType("Void", collector),
     };
 
     // Path-item parameters are inherited; operation parameters override by (name, in).

@@ -212,8 +212,8 @@ function encodePathParam(
 
 /** OAS `content` whose media type is JSON (including `+json`). `style` and `explode` do not apply. */
 function isJsonContentType(contentType: string | undefined): boolean {
-    if (!contentType) return false;
-    return contentType.includes("application/json") || contentType.includes("+json");
+    const mt = normalizeMediaType(contentType);
+    return mt === "application/json" || mt.endsWith("+json");
 }
 
 function normalizeMediaType(contentType: string | undefined): string {
@@ -876,12 +876,19 @@ export class RootOperation {
             throw new Error(`${res.statusText ?? "Request failed"}: ${errText}`);
         }
 
+        if (res && typeof res === "object" && (res.status === 204 || res.status === 205 || res.status === 304)) {
+            return undefined as any;
+        }
+
         // Prefer content-type when present; fall back to `.json()` for minimal fetch mocks in tests.
         const responseType =
             res?.headers && typeof res.headers.get === "function"
                 ? (res.headers.get("content-type") ?? "")
                 : "";
         if (!responseType) {
+            if (res && typeof res === "object" && "body" in res && res.body === null) {
+                return undefined as any;
+            }
             if (typeof res?.json === "function") return (await res.json()) as any;
             if (typeof res?.text === "function") {
                 const text = await res.text();
@@ -894,7 +901,7 @@ export class RootOperation {
             }
             return res as any;
         }
-        if (responseType.includes("application/json") || responseType.includes("+json")) {
+        if (isJsonContentType(responseType)) {
             const text = await res.text();
             if (!text) return undefined as any;
             try {
@@ -903,7 +910,7 @@ export class RootOperation {
                 return text as any;
             }
         }
-        if (responseType.includes("text/")) {
+        if (isTextContentType(responseType)) {
             return (await res.text()) as any;
         }
         if (typeof res.arrayBuffer === "function") {
@@ -1483,7 +1490,8 @@ export class SelectionWrapper<
 
                                 newRootOpCollectorRef.ref.registerSelection(newThat[SLW_FIELD_NAME]!, newThat);
 
-                                const isScalar = newThat[SLW_PARENT_COLLECTOR] === undefined;
+                                const isScalar =
+                                    newThat[SLW_PARENT_COLLECTOR] === undefined || !!newThat[SLW_IS_SCALAR_OP];
 
                                 return new Promise((resolve, reject) => {
                                     newRootOpCollectorRef.ref
@@ -1500,14 +1508,20 @@ export class SelectionWrapper<
                                             if (d && typeof d === "object" && SLW_IS_ASYNC_ITERABLE in d) {
                                                 return resolve(newThat);
                                             }
-                                            if (typeof d === "object" && d && fieldName in d) {
+                                            if (
+                                                !isScalar &&
+                                                typeof d === "object" &&
+                                                d &&
+                                                !(d instanceof ArrayBuffer) &&
+                                                !(d instanceof Blob) &&
+                                                !ArrayBuffer.isView(d) &&
+                                                fieldName in d
+                                            ) {
                                                 const retval = d[fieldName];
                                                 if (retval === undefined || retval === null) {
                                                     return resolve(retval);
                                                 }
-                                                const ret = isScalar
-                                                    ? getResultDataForTarget(newThat as any)
-                                                    : proxify(retval, newThat);
+                                                const ret = proxify(retval, newThat);
                                                 return resolve(ret);
                                             }
 
@@ -1515,7 +1529,13 @@ export class SelectionWrapper<
                                             if (d === undefined || d === null) {
                                                 return resolve(d);
                                             }
-                                            if (typeof d === "object" && !isScalar) {
+                                            if (
+                                                typeof d === "object" &&
+                                                !isScalar &&
+                                                !(d instanceof ArrayBuffer) &&
+                                                !(d instanceof Blob) &&
+                                                !ArrayBuffer.isView(d)
+                                            ) {
                                                 return resolve(proxify(d, newThat));
                                             }
                                             return resolve(
@@ -1726,7 +1746,7 @@ export class SelectionWrapper<
                                 if (!dataArr?.length) {
                                     return [];
                                 }
-                                if (slw[SLW_PARENT_COLLECTOR]) {
+                                if (slw[SLW_PARENT_COLLECTOR] && !slw[SLW_IS_SCALAR_OP]) {
                                     return proxify(dataArr, slw);
                                 }
                             } else if (slw instanceof SelectionWrapperImpl) {
@@ -1736,7 +1756,14 @@ export class SelectionWrapper<
                                 if (data && typeof data === "object" && SLW_IS_ASYNC_ITERABLE in (data as object)) {
                                     return slw;
                                 }
-                                if (slw[SLW_PARENT_COLLECTOR] && typeof data === "object") {
+                                if (
+                                    slw[SLW_PARENT_COLLECTOR] &&
+                                    !slw[SLW_IS_SCALAR_OP] &&
+                                    typeof data === "object" &&
+                                    !(data instanceof ArrayBuffer) &&
+                                    !(data instanceof Blob) &&
+                                    !ArrayBuffer.isView(data)
+                                ) {
                                     return proxify(data, slw);
                                 }
                             }

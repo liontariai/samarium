@@ -172,6 +172,7 @@ export class GeneratorSelectionTypeFlavorDefault extends GeneratorSelectionTypeF
         ["Time", "Date"],
         ["JSON", "Record<string, any>"],
         ["Binary", "ArrayBuffer"],
+        ["Void", "void"],
     ]);
     public ScalarTypeMap: () => Map<string, string> = () =>
         new Map([
@@ -497,6 +498,8 @@ ${unresolvedAliases}
         | string
         | number
         | boolean
+        | void
+        | undefined
         | Record<string | number | symbol, unknown>;
     type isScalar<T> =
         T extends Exclude<
