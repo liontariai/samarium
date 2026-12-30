@@ -454,4 +454,68 @@ describe("OpenAPI schema dialects (OAS 3.0 / 3.1)", () => {
         expect(code).toMatch(/makeUnused_Model_v2SelectionInput/);
         expect(code).not.toMatch(/Unused\.Model/);
     });
+
+    it("maps format: binary and OAS 3.1 binary content to Blob | File in multipart inputs without CustomScalarOrAny shadowing", async () => {
+        const code = await generateSdk({
+            openapi: "3.1.0",
+            info: { title: "uploads", version: "1.0.0" },
+            paths: {
+                "/upload": {
+                    post: {
+                        operationId: "uploadAttachment",
+                        requestBody: {
+                            required: true,
+                            content: {
+                                "multipart/form-data": {
+                                    schema: {
+                                        type: "object",
+                                        required: ["todoId", "file"],
+                                        properties: {
+                                            todoId: { type: "string" },
+                                            file: { type: "string", format: "binary" },
+                                            files: {
+                                                type: "array",
+                                                items: { type: "string", format: "binary" },
+                                            },
+                                            rawImage: {
+                                                type: "string",
+                                                contentMediaType: "image/png",
+                                            },
+                                            rawEncoded: {
+                                                type: "string",
+                                                contentEncoding: "binary",
+                                            },
+                                            base64Image: {
+                                                type: "string",
+                                                contentMediaType: "image/png",
+                                                contentEncoding: "base64",
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        responses: {
+                            "200": {
+                                description: "ok",
+                                content: {
+                                    "application/json": {
+                                        schema: { type: "string" },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        expect(code).toMatch(/todoId:\s*string;/);
+        expect(code).toMatch(/file:\s*Blob \| File;/);
+        expect(code).toMatch(/files\?:\s*Array<Blob \| File>;/);
+        expect(code).toMatch(/rawImage\?:\s*Blob \| File;/);
+        expect(code).toMatch(/rawEncoded\?:\s*Blob \| File;/);
+        expect(code).toMatch(/base64Image\?:\s*string;/);
+        expect(code).not.toMatch(/export type (Blob|File|ArrayBuffer|Uint8Array)\b/);
+    });
 });

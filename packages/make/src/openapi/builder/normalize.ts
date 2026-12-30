@@ -19,6 +19,8 @@ export type OpenAPISchemaNode = {
     description?: string;
     title?: string;
     format?: string;
+    contentEncoding?: string;
+    contentMediaType?: string;
     example?: unknown;
     examples?: unknown;
     default?: unknown;
@@ -59,6 +61,7 @@ const JSON_SCHEMA_TYPE_TO_SCALAR: Record<string, string> = {
     DateTime: "DateTime",
     Time: "Time",
     JSON: "JSON",
+    Binary: "Binary",
 };
 
 const FORMAT_TO_SCALAR: Record<string, string> = {
@@ -74,7 +77,33 @@ const FORMAT_TO_SCALAR: Record<string, string> = {
     datetime: "DateTime",
     date: "Date",
     time: "Time",
+    binary: "Binary",
 };
+
+export function normalizeMediaType(contentType: string | undefined): string {
+    return (contentType ?? "").split(";")[0].trim().toLowerCase();
+}
+
+export function isTextMediaType(contentType: string | undefined): boolean {
+    return normalizeMediaType(contentType).startsWith("text/");
+}
+
+export function isJsonMediaType(contentType: string | undefined): boolean {
+    const mt = normalizeMediaType(contentType);
+    return mt === "application/json" || mt.endsWith("+json");
+}
+
+export function isBinaryMediaType(contentType: string | undefined): boolean {
+    const mt = normalizeMediaType(contentType);
+    if (!mt) return false;
+    return (
+        mt === "application/octet-stream" ||
+        mt === "application/pdf" ||
+        mt.startsWith("image/") ||
+        mt.startsWith("audio/") ||
+        mt.startsWith("video/")
+    );
+}
 
 const TYPEDEF_RE = /@typedef\s*{(.*)}/;
 const TYPE_RE = /@type\s*{(.*)}/;
@@ -98,10 +127,28 @@ export function parseTypescriptTypeFromSchema(schema: OpenAPISchemaNode | undefi
 export function mapJsonSchemaTypeToSamariumScalar(schema: {
     type?: unknown;
     format?: string;
+    contentEncoding?: string;
+    contentMediaType?: string;
 }): string | undefined {
     const format = typeof schema.format === "string" ? schema.format.toLowerCase() : undefined;
     if (format && format in FORMAT_TO_SCALAR) {
         return FORMAT_TO_SCALAR[format];
+    }
+    const contentEncoding =
+        typeof schema.contentEncoding === "string" ? schema.contentEncoding.toLowerCase() : undefined;
+    if (contentEncoding === "binary") {
+        return "Binary";
+    }
+    const contentMediaType =
+        typeof schema.contentMediaType === "string" ? schema.contentMediaType : undefined;
+    if (
+        contentMediaType &&
+        !contentEncoding &&
+        !isTextMediaType(contentMediaType) &&
+        !isJsonMediaType(contentMediaType) &&
+        (schema.type === undefined || schema.type === "string")
+    ) {
+        return "Binary";
     }
     if (typeof schema.type !== "string") return undefined;
     return JSON_SCHEMA_TYPE_TO_SCALAR[schema.type] ?? JSON_SCHEMA_TYPE_TO_SCALAR[capitalize(schema.type)];

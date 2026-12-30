@@ -18,6 +18,8 @@ import type {
 } from "openapi-typescript";
 import { Collector } from "./collector";
 import {
+    isBinaryMediaType,
+    isTextMediaType,
     isTupleSchema,
     mapJsonSchemaTypeToSamariumScalar,
     normalizeOpenAPISchema,
@@ -382,6 +384,47 @@ const SAMARIUM_SCALAR_TO_TS: Record<string, string> = {
     DateTimeISO: "Date",
     Time: "Date",
     JSON: "Record<string, any>",
+    Binary: "ArrayBuffer",
+};
+
+const pickRequestContentEntry = (
+    content: Record<string, MediaTypeObject | ReferenceObject> | undefined,
+    preferredContentType?: string,
+): [string, MediaTypeObject | ReferenceObject] | undefined => {
+    if (!content) return undefined;
+    if (preferredContentType && content[preferredContentType]) {
+        return [preferredContentType, content[preferredContentType]];
+    }
+    for (const candidate of [
+        "application/json",
+        "application/x-www-form-urlencoded",
+        "multipart/form-data",
+        "application/octet-stream",
+        "text/plain",
+    ]) {
+        if (content[candidate]) return [candidate, content[candidate]];
+    }
+    return Object.entries(content).find(([, value]) => value);
+};
+
+const inferMediaSchemaFallback = (
+    media: MediaTypeObject | ReferenceObject,
+    contentType: string | undefined,
+): MediaTypeObject | ReferenceObject | SchemaObject => {
+    if ("$ref" in media) return media;
+    const rawSchema = media.schema;
+    const isEmptySchema =
+        !rawSchema ||
+        (typeof rawSchema === "object" && !("$ref" in rawSchema) && Object.keys(rawSchema).length === 0);
+    if (isEmptySchema) {
+        if (isBinaryMediaType(contentType)) {
+            return { type: "string", format: "binary" } as SchemaObject;
+        }
+        if (isTextMediaType(contentType)) {
+            return { type: "string" } as SchemaObject;
+        }
+    }
+    return media;
 };
 
 const applyNullable = (meta: TypeMeta, isNullable: boolean): TypeMeta => {
@@ -496,6 +539,7 @@ export const gatherMetaForType = (
         operationResponseType?: boolean;
         /** Shared `components.schemas` names must be reused, including for cycles. */
         componentSchema?: boolean;
+        contentType?: string;
     },
     collector: Collector,
 ): TypeMeta => {
@@ -701,14 +745,19 @@ export const gatherMetaForType = (
         // handle RequestBodyObject
         if ("content" in _t) {
             const t = _t as RequestBodyObject;
-            for (const [contentType, value] of Object.entries(t.content ?? {})) {
+            const entry = pickRequestContentEntry(
+                t.content as Record<string, MediaTypeObject | ReferenceObject> | undefined,
+                options.contentType,
+            );
+            if (entry) {
+                const [contentType, rawValue] = entry;
+                const value = inferMediaSchemaFallback(rawValue, contentType);
                 collector.removeType(identifyingTypeName);
 
                 const bodyType = turnObjectIntoInput(
                     gatherMetaForType(
                         schema,
                         name,
-                        // camelCaps([name, "Input"]),
                         value,
                         typeType,
                         {
@@ -1165,16 +1214,13 @@ export const gatherMetaForParameter = (
             : undefined);
     let contentType = options.contentType;
     if (!contentType && "content" in type && (type as ParameterObject | RequestBodyObject).content) {
-        const content = (type as ParameterObject | RequestBodyObject).content!;
-        contentType =
-            (content["application/json"] && "application/json") ||
-            (content["application/x-www-form-urlencoded"] && "application/x-www-form-urlencoded") ||
-            (content["multipart/form-data"] && "multipart/form-data") ||
-            (content["application/octet-stream"] && "application/octet-stream") ||
-            (content["text/plain"] && "text/plain") ||
-            Object.keys(content)[0];
+        const content = (type as ParameterObject | RequestBodyObject).content as Record<
+            string,
+            MediaTypeObject | ReferenceObject
+        >;
+        contentType = pickRequestContentEntry(content)?.[0];
     }
-    let typeMeta = gatherMetaForType(schema, name, type, typeType, options, collector);
+    let typeMeta = gatherMetaForType(schema, name, type, typeType, { ...options, contentType }, collector);
     // Shared component schemas are gathered once (often optional). Parameter
     // `required` must still control the arg's `?` / non-null marker.
     if (typeMeta.isNonNull !== options.isNonNull) {

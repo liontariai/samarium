@@ -41,6 +41,10 @@ const TS_TYPE_INTRINSICS = new Set([
     "Required",
     "Pick",
     "Omit",
+    "Blob",
+    "File",
+    "ArrayBuffer",
+    "Uint8Array",
 ]);
 
 function normalizeTypeIdent(name: string): string {
@@ -166,6 +170,7 @@ export class GeneratorSelectionTypeFlavorDefault extends GeneratorSelectionTypeF
         ["DateTimeISO", "Date"],
         ["Time", "Date"],
         ["JSON", "Record<string, any>"],
+        ["Binary", "ArrayBuffer"],
     ]);
     public ScalarTypeMap: () => Map<string, string> = () =>
         new Map([
@@ -1053,20 +1058,22 @@ ${unresolvedAliases}
      * @see GeneratorSelectionTypeFlavorDefault for more information.
      * @see GeneratorSelectionTypeFlavor for more information.
      */
-    protected makeSelectionTypeInputValueForFieldWrapperType(fieldName: string, fieldMeta: TypeMeta): string {
+    protected makeSelectionTypeInputValueForFieldWrapperType(
+        fieldName: string,
+        fieldMeta: TypeMeta,
+        parentIsInput: boolean = false,
+    ): string {
         let type = "";
+        const pureName = fieldMeta.name.replaceAll("!", "").replaceAll("[", "").replaceAll("]", "");
 
         if (fieldMeta.isEnum) {
             type = fieldMeta.ofType!.name.replaceAll("!", "").replaceAll("[", "").replaceAll("]", "");
+        } else if (parentIsInput && pureName === "Binary") {
+            type = "Blob | File";
         } else {
             type =
-                this.ScalarTypeMap().get(fieldMeta.name.replaceAll("!", "").replaceAll("[", "").replaceAll("]", "")) ??
-                (fieldMeta.scalarTSType
-                    ? `ScalarTypeMapWithCustom["${fieldMeta.name
-                        .replaceAll("!", "")
-                        .replaceAll("[", "")
-                        .replaceAll("]", "")}"]`
-                    : "any");
+                this.ScalarTypeMap().get(pureName) ??
+                (fieldMeta.scalarTSType ? `ScalarTypeMapWithCustom["${pureName}"]` : "any");
         }
 
         if (fieldMeta.isList) {
@@ -1086,7 +1093,11 @@ ${unresolvedAliases}
     ): string {
         const description = field.description ? `/* ${field.description.replaceAll("*/", "\\*\\/")} */\n` : "";
         if (field.type.isScalar || field.type.isEnum) {
-            let selectionType = this.makeSelectionTypeInputValueForFieldWrapperType(field.name, field.type);
+            let selectionType = this.makeSelectionTypeInputValueForFieldWrapperType(
+                field.name,
+                field.type,
+                parentIsInput,
+            );
 
             this.collector.addSelectionType(field.type, selectionType);
 
@@ -1159,7 +1170,7 @@ ${unresolvedAliases}
             const types = this.typeMeta.possibleTypes
                 .map((t) =>
                     t.isScalar || t.isEnum
-                        ? this.makeSelectionTypeInputValueForFieldWrapperType(t.name, t)
+                        ? this.makeSelectionTypeInputValueForFieldWrapperType(t.name, t, this.typeMeta.isInput)
                         : this.typeMeta.isInput
                             ? `${this.originalTypeNameToTypescriptTypeNameWithoutModifiers(t.name)}`
                             : `${this.originalTypeNameToTypescriptFriendlyName(t.name)}`,
@@ -1471,9 +1482,14 @@ ${unresolvedAliases}
 
                     let argType = "any";
                     if (isScalar) {
-                        argType = arg.type.scalarTSType
-                            ? `ScalarTypeMapWithCustom["${pureName}"]`
-                            : (GeneratorSelectionTypeFlavorDefault.ScalarTypeMap.get(pureName) ?? "any");
+                        if (pureName === "Binary") {
+                            argType =
+                                arg.location === "body" ? "Blob | File | ArrayBuffer | Uint8Array" : "Blob | File";
+                        } else {
+                            argType = arg.type.scalarTSType
+                                ? `ScalarTypeMapWithCustom["${pureName}"]`
+                                : (GeneratorSelectionTypeFlavorDefault.ScalarTypeMap.get(pureName) ?? "any");
+                        }
                         if (arg.type.isList) {
                             argType = `${"Array<".repeat(arg.type.isList)}${argType}${">".repeat(arg.type.isList)}`;
                         }
