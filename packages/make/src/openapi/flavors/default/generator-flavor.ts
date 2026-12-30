@@ -1,5 +1,6 @@
 import { GeneratorSelectionTypeFlavor } from "../../builder/base";
 import type { Collector } from "../../builder/collector";
+import { isRawBodyMediaType } from "../../builder/normalize";
 import {
     type CodegenOptions,
     type TypeMeta,
@@ -1518,14 +1519,32 @@ ${unresolvedAliases}
                     let argsType: string | undefined;
 
                     if (operation.args.length === 1 && operation.args[0].name === "$") {
-                        argsType =
-                            operation.args[0].type.isScalar && operation.args[0].type.scalarTSType
-                                ? `ScalarTypeMapWithCustom["${operation.args[0].type.name.replaceAll("!", "").replaceAll("[", "").replaceAll("]", "")}"]`
-                                : new GeneratorSelectionTypeFlavorDefault(
-                                    operation.args[0].type.name,
-                                    collector,
-                                    options,
-                                ).makeSelectionType();
+                        const singleArg = operation.args[0];
+                        const singlePureName = singleArg.type.name
+                            .replaceAll("!", "")
+                            .replaceAll("[", "")
+                            .replaceAll("]", "");
+                        const wrapSingleRawBody =
+                            !singleArg.type.isInput &&
+                            (singlePureName === "Binary" ||
+                                isRawBodyMediaType(singleArg.contentType ?? operation.requestContentType));
+
+                        if (wrapSingleRawBody) {
+                            const { description, argType } = makeType(singleArg);
+                            argsType = `{
+                                ${description ? `/** ${description.replaceAll("*/", "\\*\\/")} */` : ""}
+                                $body${singleArg.type.isNonNull ? "" : "?"}: ${argType};
+                            }`;
+                        } else {
+                            argsType =
+                                singleArg.type.isScalar && singleArg.type.scalarTSType
+                                    ? `ScalarTypeMapWithCustom["${singlePureName}"]`
+                                    : new GeneratorSelectionTypeFlavorDefault(
+                                          singleArg.type.name,
+                                          collector,
+                                          options,
+                                      ).makeSelectionType();
+                        }
                     } else {
                         const argsTypeBody = operation.args
                             .map((arg) => {
@@ -1544,7 +1563,7 @@ ${unresolvedAliases}
 
                                     return `
                                     ${description ? `/** ${description.replaceAll("*/", "\\*\\/") ?? `${arg.location === "query" ? "$query" : "$body"}`} */` : ""}
-                                    ${arg.location === "query" ? "$query" : "$body"}: ${argType};
+                                    ${arg.location === "query" ? "$query" : "$body"}${arg.type.isNonNull ? "" : "?"}: ${argType};
                                     `;
                                 }
 

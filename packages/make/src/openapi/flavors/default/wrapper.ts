@@ -216,6 +216,29 @@ function isJsonContentType(contentType: string | undefined): boolean {
     return contentType.includes("application/json") || contentType.includes("+json");
 }
 
+function normalizeMediaType(contentType: string | undefined): string {
+    return (contentType ?? "").split(";")[0].trim().toLowerCase();
+}
+
+function isTextContentType(contentType: string | undefined): boolean {
+    return normalizeMediaType(contentType).startsWith("text/");
+}
+
+function isBinaryContentType(contentType: string | undefined): boolean {
+    const mt = normalizeMediaType(contentType);
+    return (
+        mt === "application/octet-stream" ||
+        mt === "application/pdf" ||
+        mt.startsWith("image/") ||
+        mt.startsWith("audio/") ||
+        mt.startsWith("video/")
+    );
+}
+
+function isRawBodyContentType(contentType: string | undefined): boolean {
+    return isTextContentType(contentType) || isBinaryContentType(contentType);
+}
+
 function appendQueryParam(
     qs: URLSearchParams,
     name: string,
@@ -348,25 +371,34 @@ function encodeRequestBody(
         if (typeof body === "object" && body !== null) {
             for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
                 if (v === undefined || v === null) continue;
-                if (v instanceof Blob) form.append(k, v);
-                else form.append(k, String(v));
+                if (Array.isArray(v)) {
+                    for (const item of v) {
+                        if (item === undefined || item === null) continue;
+                        if (item instanceof Blob) form.append(k, item);
+                        else form.append(k, String(item));
+                    }
+                } else if (v instanceof Blob) {
+                    form.append(k, v);
+                } else {
+                    form.append(k, String(v));
+                }
             }
         }
         // Let fetch set the multipart boundary — do not set Content-Type manually.
         return { payload: form };
     }
-    if (ct.includes("text/plain")) {
-        return { payload: typeof body === "string" ? body : String(body), contentTypeHeader: "text/plain" };
+    if (isTextContentType(ct)) {
+        return { payload: typeof body === "string" ? body : String(body), contentTypeHeader: ct };
     }
-    if (ct.includes("application/octet-stream")) {
+    if (isBinaryContentType(ct)) {
         if (body instanceof Blob || body instanceof ArrayBuffer) {
-            return { payload: body, contentTypeHeader: "application/octet-stream" };
+            return { payload: body, contentTypeHeader: ct };
         }
         if (ArrayBuffer.isView(body)) {
             // Normalize TypedArray/DataView → Uint8Array for portable fetch body typing.
             return {
                 payload: new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
-                contentTypeHeader: "application/octet-stream",
+                contentTypeHeader: ct,
             };
         }
         throw new Error(
@@ -374,7 +406,7 @@ function encodeRequestBody(
         );
     }
     throw new Error(
-        `Unsupported request content-type "${ct}". Supported: application/json, application/x-www-form-urlencoded, multipart/form-data, text/plain, application/octet-stream.`,
+        `Unsupported request content-type "${ct}". Supported: application/json, application/x-www-form-urlencoded, multipart/form-data, text/*, application/octet-stream.`,
     );
 }
 
@@ -722,10 +754,23 @@ export class RootOperation {
             const defs = sel.variableDefinitions;
             const bodyEntries = Object.entries(defs).filter(([_, v]) => v.location === "body");
             if (bodyEntries.length === 0) return undefined;
-            if (bodyEntries.length === 1 && Object.keys(defs).length === 1) return sel.variables;
-            if (bodyEntries.length === 1 && "$body" in defs && "$body" in sel.variables) {
-                return sel.variables["$body"];
+            if (bodyEntries.length === 1 && "$body" in defs) {
+                if (sel.variables && typeof sel.variables === "object" && "$body" in sel.variables) {
+                    return sel.variables["$body"];
+                }
+                if (Object.keys(defs).length > 1) return undefined;
+                if (
+                    sel.variables &&
+                    typeof sel.variables === "object" &&
+                    !Array.isArray(sel.variables) &&
+                    Object.keys(sel.variables).length === 0 &&
+                    isRawBodyContentType(defs["$body"].contentType)
+                ) {
+                    return undefined;
+                }
+                return sel.variables;
             }
+            if (bodyEntries.length === 1 && Object.keys(defs).length === 1) return sel.variables;
             return Object.fromEntries(bodyEntries.map(([k]) => [k, sel.variables[k]]));
         };
 

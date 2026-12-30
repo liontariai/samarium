@@ -105,6 +105,10 @@ export function isBinaryMediaType(contentType: string | undefined): boolean {
     );
 }
 
+export function isRawBodyMediaType(contentType: string | undefined): boolean {
+    return isTextMediaType(contentType) || isBinaryMediaType(contentType);
+}
+
 const TYPEDEF_RE = /@typedef\s*{(.*)}/;
 const TYPE_RE = /@type\s*{(.*)}/;
 

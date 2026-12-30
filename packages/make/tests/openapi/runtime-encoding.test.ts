@@ -270,8 +270,118 @@ const ENCODING_SPEC = {
                         "multipart/form-data": {
                             schema: {
                                 type: "object",
-                                properties: { name: { type: "string" } },
+                                properties: {
+                                    name: { type: "string" },
+                                    file: { type: "string", format: "binary" },
+                                    files: {
+                                        type: "array",
+                                        items: { type: "string", format: "binary" },
+                                    },
+                                },
                             },
+                        },
+                    },
+                },
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/raw-binary": {
+            post: {
+                operationId: "postRawBinary",
+                requestBody: {
+                    required: true,
+                    content: {
+                        "application/octet-stream": {
+                            schema: { type: "string", format: "binary" },
+                        },
+                    },
+                },
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/raw-binary-optional": {
+            post: {
+                operationId: "postRawBinaryOptional",
+                requestBody: {
+                    required: false,
+                    content: {
+                        "application/octet-stream": {
+                            schema: { type: "string", format: "binary" },
+                        },
+                    },
+                },
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/items/{id}/raw-binary": {
+            post: {
+                operationId: "postItemRawBinary",
+                parameters: [
+                    {
+                        name: "id",
+                        in: "path",
+                        required: true,
+                        schema: { type: "string" },
+                    },
+                ],
+                requestBody: {
+                    required: true,
+                    content: {
+                        "application/octet-stream": {
+                            schema: { type: "string", format: "binary" },
+                        },
+                    },
+                },
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/raw-text": {
+            post: {
+                operationId: "postRawText",
+                requestBody: {
+                    required: true,
+                    content: {
+                        "text/plain": {
+                            schema: { type: "string" },
+                        },
+                    },
+                },
+                responses: {
+                    "200": {
+                        description: "ok",
+                        content: { "application/json": { schema: { type: "string" } } },
+                    },
+                },
+            },
+        },
+        "/raw-csv": {
+            post: {
+                operationId: "postRawCsv",
+                requestBody: {
+                    required: true,
+                    content: {
+                        "text/csv": {
+                            schema: { type: "string" },
                         },
                     },
                 },
@@ -493,13 +603,83 @@ describe("OpenAPI runtime encoding", () => {
         });
 
         it("encodes multipart/form-data without a manual Content-Type", async () => {
+            const file = new File(["hello"], "hello.txt", { type: "text/plain" });
+            const extra = [
+                new Blob(["a"], { type: "application/octet-stream" }),
+                new File(["b"], "b.bin", { type: "application/octet-stream" }),
+            ];
             const calls = await executeOp((op) => ({
-                upload: op.uploadMultipart({ name: "n" }),
+                upload: op.uploadMultipart({ name: "n", file, files: extra }),
             }));
             expect(calls).toHaveLength(1);
             expect(calls[0].init?.body).toBeInstanceOf(FormData);
             expect((calls[0].init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
-            expect((calls[0].init?.body as FormData).get("name")).toBe("n");
+            const form = calls[0].init?.body as FormData;
+            expect(form.get("name")).toBe("n");
+            const uploadedFile = form.get("file");
+            expect(uploadedFile).toBeInstanceOf(File);
+            expect((uploadedFile as File).name).toBe("hello.txt");
+            expect(await (uploadedFile as File).text()).toBe("hello");
+            const uploadedFiles = form.getAll("files");
+            expect(uploadedFiles).toHaveLength(2);
+            expect(uploadedFiles[0]).toBeInstanceOf(Blob);
+            expect(uploadedFiles[1]).toBeInstanceOf(File);
+        });
+
+        it("encodes single raw application/octet-stream $body with File, Blob, ArrayBuffer, and Uint8Array", async () => {
+            const file = new File([new Uint8Array([1, 2, 3])], "a.bin");
+            const blob = new Blob([new Uint8Array([4, 5])]);
+            const buf = new Uint8Array([6, 7, 8]).buffer;
+            const bytes = new Uint8Array([9, 10]);
+
+            const c1 = await executeOp((op) => ({ p: op.postRawBinary({ $body: file }) }));
+            const c2 = await executeOp((op) => ({ p: op.postRawBinary({ $body: blob }) }));
+            const c3 = await executeOp((op) => ({ p: op.postRawBinary({ $body: buf }) }));
+            const c4 = await executeOp((op) => ({ p: op.postRawBinary({ $body: bytes }) }));
+
+            expect((c1[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("application/octet-stream");
+            expect(c1[0].init?.body).toBe(file);
+
+            expect((c2[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("application/octet-stream");
+            expect(c2[0].init?.body).toBe(blob);
+
+            expect((c3[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("application/octet-stream");
+            expect(c3[0].init?.body).toBe(buf);
+
+            expect((c4[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("application/octet-stream");
+            expect(c4[0].init?.body).toBeInstanceOf(Uint8Array);
+            expect(Array.from(c4[0].init?.body as Uint8Array)).toEqual([9, 10]);
+        });
+
+        it("omits body when optional raw $body is not passed", async () => {
+            const calls = await executeOp((op) => ({
+                p: op.postRawBinaryOptional({}),
+            }));
+            expect(calls).toHaveLength(1);
+            expect(calls[0].init?.body).toBeUndefined();
+            expect((calls[0].init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+        });
+
+        it("encodes path param + raw application/octet-stream $body", async () => {
+            const bytes = new Uint8Array([42, 43]);
+            const calls = await executeOp((op) => ({
+                p: op.postItemRawBinary({ id: "item-1", $body: bytes }),
+            }));
+            expect(calls).toHaveLength(1);
+            expect(calls[0].url).toBe("[ENDPOINT]/items/item-1/raw-binary");
+            expect((calls[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("application/octet-stream");
+            expect(Array.from(calls[0].init?.body as Uint8Array)).toEqual([42, 43]);
+        });
+
+        it("encodes single raw text/plain and text/csv $body payloads", async () => {
+            const cPlain = await executeOp((op) => ({ p: op.postRawText({ $body: "hello world" }) }));
+            const cCsv = await executeOp((op) => ({ p: op.postRawCsv({ $body: "a,b\n1,2" }) }));
+
+            expect((cPlain[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("text/plain");
+            expect(cPlain[0].init?.body).toBe("hello world");
+
+            expect((cCsv[0].init?.headers as Record<string, string>)["Content-Type"]).toBe("text/csv");
+            expect(cCsv[0].init?.body).toBe("a,b\n1,2");
         });
 
         it("throws a clear diagnostic for unsupported request media types", async () => {
